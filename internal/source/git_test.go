@@ -526,3 +526,64 @@ func TestHeadRevision_IsEmpty_WhenThereAreNoCommits(t *testing.T) {
 		t.Fatalf("HeadRevision = %q", got)
 	}
 }
+
+func TestInitRepository_CommitsFilesWithGitignore_WhenFolderIsNoRepository(t *testing.T) {
+	dir := t.TempDir()
+	for name, content := range map[string]string{"main.go": "package main\n", "node_modules/x/index.js": "x\n", ".env": "SECRET=1\n"} {
+		full := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
+	files, err := InitRepository(context.Background(), dir)
+	if err != nil || files != 2 { // main.go and .gitignore; node_modules and .env are ignored
+		t.Fatalf("InitRepository = %d, %v", files, err)
+	}
+	tracked, err := runGit(context.Background(), dir, MaxTextBytes, "ls-files")
+	if err != nil || strings.Contains(string(tracked), ".env") || strings.Contains(string(tracked), "node_modules") || !strings.Contains(string(tracked), "main.go") {
+		t.Fatalf("tracked: %q %v", tracked, err)
+	}
+	if got, _ := runGit(context.Background(), dir, MaxTextBytes, "status", "--porcelain"); len(got) != 0 {
+		t.Fatalf("not clean after the first commit: %q", got)
+	}
+}
+
+func TestInitRepository_KeepsGitignore_WhenOneExists(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("mine\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
+	if _, err := InitRepository(context.Background(), dir); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(dir, ".gitignore")); string(got) != "mine\n" {
+		t.Fatalf(".gitignore = %q", got)
+	}
+}
+
+func TestInitRepository_Fails_WhenFolderIsARepository(t *testing.T) {
+	repo := newRepo(t)
+	if _, err := InitRepository(context.Background(), repo.dir); err == nil {
+		t.Fatal("a repository must be left alone")
+	}
+}
+
+func TestCanInitialize_Refuses_WhenHomeOrRoot(t *testing.T) {
+	home := t.TempDir()
+	if err := CanInitialize(home, home); !errors.Is(err, ErrNotInitializable) {
+		t.Fatalf("home: %v", err)
+	}
+	if err := CanInitialize(string(filepath.Separator), home); !errors.Is(err, ErrNotInitializable) {
+		t.Fatalf("root: %v", err)
+	}
+	if err := CanInitialize(t.TempDir(), home); err != nil {
+		t.Fatalf("an ordinary folder: %v", err)
+	}
+}

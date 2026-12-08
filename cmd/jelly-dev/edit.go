@@ -14,6 +14,7 @@ import (
 	"github.com/eutima/jelly-dev/internal/launch"
 	"github.com/eutima/jelly-dev/internal/lsp"
 	"github.com/eutima/jelly-dev/internal/project"
+	"github.com/eutima/jelly-dev/internal/tools"
 	"github.com/eutima/jelly-dev/internal/ui"
 )
 
@@ -154,6 +155,14 @@ func runIDE(args []string, stdout, stderr io.Writer, env environment) int {
 				return nil
 			}
 			return current.Recent()
+		},
+		EnsureGit: tools.DefaultEnv().InstallGit,
+		GitDeclined: func(root string) bool {
+			current, err := project.Open(dir)
+			return err == nil && current.NoGit(root)
+		},
+		DeclineGit: func(root string) {
+			_ = updateProjects(env, func(s *project.Store) { s.SetNoGit(root) })
 		},
 		Forget: func(path string) {
 			_ = updateProjects(env, func(s *project.Store) { s.Remove(path) })

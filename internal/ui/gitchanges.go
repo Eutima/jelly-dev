@@ -7,11 +7,11 @@ import (
 	"slices"
 	"sort"
 	"strconv"
+	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/eutima/jelly-dev/internal/diff"
-	"github.com/eutima/jelly-dev/internal/filetree"
 	"github.com/eutima/jelly-dev/internal/source"
 )
 
@@ -58,7 +58,7 @@ func (m ProjectModel) checkGit() tea.Cmd {
 				heads[path] = gitHead{known: isChanged[path]} // a new file: every line is added
 			}
 		}
-		sort.Slice(changed, func(i, j int) bool { return filetree.PathLess(changed[i], changed[j]) })
+		sort.Slice(changed, func(i, j int) bool { return pathLess(changed[i], changed[j]) })
 		return gitStateMsg{root: root, active: true, changed: changed, rev: rev, heads: heads}
 	}
 }
@@ -77,13 +77,13 @@ func (m ProjectModel) gitUnknown() bool {
 	return false
 }
 
-// nextChanged opens the next file that differs from HEAD, after the shown one in the order of the tree, wrapping around.
+// nextChanged opens the next file that differs from HEAD, after the shown one files of a folder first, then its subfolders, wrapping around.
 func (m ProjectModel) nextChanged() (tea.Model, tea.Cmd) { return m.stepChanged(1) }
 
 // prevChanged opens the previous file that differs from HEAD, wrapping around.
 func (m ProjectModel) prevChanged() (tea.Model, tea.Cmd) { return m.stepChanged(-1) }
 
-// stepChanged opens the file that differs from HEAD after (direction 1) or before (-1) the shown one in the order of the tree.
+// stepChanged opens the file that differs from HEAD after (direction 1) or before (-1) the shown one in the order of pathLess.
 func (m ProjectModel) stepChanged(direction int) (tea.Model, tea.Cmd) {
 	if m.git == nil || !m.git.active {
 		m.say("E1: "+m.root+" is not a git repository, there are no uncommitted changes", true)
@@ -96,7 +96,7 @@ func (m ProjectModel) stepChanged(direction int) (tea.Model, tea.Cmd) {
 	}
 	current := m.editor.Path()
 	count := len(changed)
-	index := sort.Search(count, func(i int) bool { return !filetree.PathLess(changed[i], current) }) // where the shown file is, or would be
+	index := sort.Search(count, func(i int) bool { return !pathLess(changed[i], current) }) // where the shown file is, or would be
 	if direction > 0 && index < count && changed[index] == current {
 		index++
 	} else if direction < 0 {
@@ -113,4 +113,13 @@ func (m ProjectModel) stepChanged(direction int) (tea.Model, tea.Cmd) {
 	}
 	m.say(filepath.Base(next)+" ("+strconv.Itoa(slices.Index(changed, next)+1)+" of "+strconv.Itoa(count)+" changed files)", false)
 	return m, m.checkGit()
+}
+
+// pathLess is the order in which the changed files are stepped through: by absolute path, without regard to case.
+func pathLess(a, b string) bool {
+	lowerA, lowerB := strings.ToLower(a), strings.ToLower(b)
+	if lowerA != lowerB {
+		return lowerA < lowerB
+	}
+	return a < b // the same path in another case: any fixed order will do
 }

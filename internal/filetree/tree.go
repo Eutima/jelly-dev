@@ -85,24 +85,6 @@ func EntryLess(nameA string, dirA bool, nameB string, dirB bool) bool {
 	return strings.ToLower(nameA) < strings.ToLower(nameB)
 }
 
-// PathLess tells whether the absolute path a is listed before b in the tree: at the first element where they differ the
-// entries are ordered by EntryLess (an element that is not the last one is a folder). A path that ends where the other goes on
-// comes first.
-func PathLess(a, b string) bool {
-	partsA, partsB := strings.Split(a, string(filepath.Separator)), strings.Split(b, string(filepath.Separator))
-	for i := 0; i < len(partsA) && i < len(partsB); i++ {
-		if partsA[i] == partsB[i] {
-			continue
-		}
-		dirA, dirB := i < len(partsA)-1, i < len(partsB)-1
-		if EntryLess(partsA[i], dirA, partsB[i], dirB) || EntryLess(partsB[i], dirB, partsA[i], dirA) {
-			return EntryLess(partsA[i], dirA, partsB[i], dirB)
-		}
-		return partsA[i] < partsB[i] // the same name in another case: any fixed order will do
-	}
-	return len(partsA) < len(partsB)
-}
-
 // Visible returns the rows that are shown: the root's descendants through expanded directories.
 func (t *Tree) Visible() []*Node {
 	var rows []*Node

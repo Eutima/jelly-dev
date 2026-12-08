@@ -587,11 +587,19 @@ package manager: pinned official builds (Go from go.dev, Node.js from nodejs.org
 unofficial-builds.nodejs.org, Temurin from Adoptium), each verified against its SHA-256 before it is unpacked, in
 `~/.local/share/jd/runtimes/<name>` with the commands linked into `~/.local/bin`; Rust comes from rustup (`~/.cargo`, `~/.rustup`), checked
 against the checksum rustup publishes next to it (an integrity check, not a pinned value). The language servers that follow (gopls, the npm servers, jdtls, rust-analyzer) install as always,
-into `~/.local`. What needs root has no such build: git, the clipboard tool, a terminal emulator, Python and clangd are skipped with one
+into `~/.local`. What needs root has no such build: the clipboard tool, a terminal emulator, Python and clangd are skipped with one
 line that tells an administrator what to install, and jd works without them. `JD_USER_RUNTIMES=1` does the same for a user who could
 use the package manager. Without `curl` and `wget` (plain Debian and Ubuntu images) the downloads use `python3`. On Windows `winget` runs
 with `--scope user` when the shell is not elevated (a tool whose installer needs administrator rights is reported with the command to
 run from an elevated PowerShell).
+
+**Git for the project window**: when a project window opens and `git` cannot be found, jd installs it for your user without root rights (a pinned micromamba
+with git from conda-forge on Linux and macOS, MinGit on Windows, each verified against its SHA-256; about 250 MB below `~/.local/share/jd/runtimes/git`, a `git`
+launcher in `~/.local/bin`). A project folder that is not in a git repository gets the question *Start a git repository in this folder?*: *Yes* runs `git init`,
+writes a `.gitignore` with the common exclusions (secrets such as `.env`, dependencies, build output, caches, logs, editor and system files, `.jd/`; an existing
+`.gitignore` is kept) and makes the first commit (as `jd <jd@localhost>` when git has no name and email yet); *Not now* asks again at the next opening; *Never*
+is remembered for that folder. Your home folder, the root of a file system, the scratch folder and folders inside a repository are never offered. The
+whole setup is off in a window without the `EnsureGit` hook (the tests).
 
 **Languages**: the language servers and formatters are installed per language: `python`, `html`, `css`, `json`, `yaml`, `docker` (Dockerfile), `compose` (Docker Compose), `javascript`
 (JavaScript and TypeScript), `angular`, `go`, `rust`, `c`, `cpp` (C++), `java`. The first time jd starts in a terminal it asks which ones you work

@@ -130,3 +130,27 @@ func TestRoot_FindsGitRootForFilesAndKeepsDirectories(t *testing.T) {
 		t.Fatalf("without git the file's directory: %q, %v", root, err)
 	}
 }
+
+func TestNoGit_IsRemembered_WhenSetForAFolder(t *testing.T) {
+	dir := t.TempDir()
+	store, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	project := t.TempDir()
+	if store.NoGit(project) {
+		t.Fatal("nothing was declined yet")
+	}
+	store.SetNoGit(project)
+	if err := store.Save(); err != nil {
+		t.Fatal(err)
+	}
+	again, err := Open(dir)
+	if err != nil || !again.NoGit(project) {
+		t.Fatalf("not remembered: %v", err)
+	}
+	again.Touch(project) // opening the project again keeps the answer
+	if !again.NoGit(project) {
+		t.Fatal("Touch lost the answer")
+	}
+}

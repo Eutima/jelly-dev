@@ -48,6 +48,11 @@ type ProjectHooks struct {
 	Tools ToolInstaller
 	// AutoInstall installs the missing tools when the window opens.
 	AutoInstall bool
+	// EnsureGit installs git for the user when it is missing; nil turns the whole setup off (no check, no question about a new
+	// repository). GitDeclined tells whether the user chose "never" for a folder, DeclineGit remembers that choice.
+	EnsureGit   func(ctx context.Context) error
+	GitDeclined func(root string) bool
+	DeclineGit  func(root string)
 	// Recent lists the recently opened projects, newest first (for the project picker).
 	Recent func() []project.Entry
 	// Forget removes a project from the recent list.
@@ -237,7 +242,7 @@ func (m *ProjectModel) openFile(path string, _ bool) error {
 func (m ProjectModel) Init() tea.Cmd {
 	var watch tea.Cmd
 	if m.stamps != nil { // a window made by NewProjectModel watches its open files
-		watch = tea.Batch(watchTick(), m.checkGit())
+		watch = tea.Batch(watchTick(), m.checkGit(), m.checkRepository())
 	}
 	if m.hooks.Tools != nil && m.hooks.AutoInstall {
 		return tea.Batch(m.checkTools(false), watch)
@@ -393,6 +398,12 @@ func (m ProjectModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.editor.notice("", false)
 		}
 		return m, nil
+	case gitMissingMsg:
+		return m.installGit(msg)
+	case repoStateMsg:
+		return m.repoChecked(msg)
+	case repoInitMsg:
+		return m.repoInitialized(msg)
 	case gitStateMsg:
 		if msg.root == m.root {
 			m.git.update(msg)
@@ -519,7 +530,7 @@ func (m ProjectModel) switchProject(root string, force bool) (tea.Model, tea.Cmd
 	next = next.WithTheme(m.theme)
 	next.width, next.height = m.width, m.height
 	next.status = "Opened " + root
-	return next.resizeEditor(), nil
+	return next.resizeEditor(), next.checkRepository()
 }
 
 // openSearch opens the project search.

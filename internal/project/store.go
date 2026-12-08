@@ -41,6 +41,7 @@ type Entry struct {
 	Path       string    `json:"path"`
 	LastOpened time.Time `json:"lastOpened"`
 	Session    Session   `json:"session"`
+	NoGit      bool      `json:"noGit,omitempty"` // the user chose never to be asked to start a git repository here
 }
 
 // Store is the list of projects, newest first.
@@ -190,4 +191,23 @@ func Root(path string) (string, error) {
 		}
 	}
 	return filepath.Dir(abs), nil
+}
+
+// NoGit tells whether the user chose never to be asked to start a git repository in a project folder.
+func (s *Store) NoGit(path string) bool {
+	if i := s.find(clean(path)); i >= 0 {
+		return s.Entries[i].NoGit
+	}
+	return false
+}
+
+// SetNoGit remembers that a project folder is never to be offered a git repository (the project is added when it is not in the list).
+func (s *Store) SetNoGit(path string) {
+	path = clean(path)
+	i := s.find(path)
+	if i < 0 {
+		s.Touch(path)
+		i = 0
+	}
+	s.Entries[i].NoGit = true
 }

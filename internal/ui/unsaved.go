@@ -31,6 +31,7 @@ type unsavedDialog struct {
 	choice  int
 	strict  bool                                    // ctrl+d never confirms (for what cannot be undone)
 	then    func(ProjectModel) (tea.Model, tea.Cmd) // the blocked action, run once the question is answered with yes, save or discard
+	never   func(ProjectModel) ProjectModel         // what the answer "never" does (a question that can be turned off); nil: no such answer
 }
 
 // confirmUnsaved opens the dialog when the file has unsaved changes and returns true; otherwise it does nothing.
@@ -86,9 +87,14 @@ func (m ProjectModel) dialogKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // dialogAction closes the dialog and carries out the choice: yes, save and discard go on with the blocked action, anything else
 // (no, cancel) leaves everything as it is.
 func (m ProjectModel) dialogAction(action string) (tea.Model, tea.Cmd) {
-	then := m.dlg.then
+	then, never := m.dlg.then, m.dlg.never
 	m.dlg = nil
 	switch action {
+	case "never":
+		if never != nil {
+			m = never(m)
+		}
+		return m, nil
 	case "save":
 		if !m.editor.save("") {
 			m.say(m.editor.status, true) // no file name or not writable: nothing is replaced

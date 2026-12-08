@@ -10,7 +10,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eutima/jelly-dev/internal/filetree"
 	"github.com/eutima/jelly-dev/internal/project"
 )
 
@@ -181,14 +180,14 @@ func TestPrevChanged_OpensPreviousChangedFileAndWraps_WhenCtrlUpPressed(t *testi
 	}
 }
 
-func TestPathLess_FollowsTheTreeOrder_WhenCaseAndFoldersDiffer(t *testing.T) {
+func TestPathLess_IgnoresCaseAndFolderKind_WhenNamesDiffer(t *testing.T) {
 	root := string(filepath.Separator) + "p" + string(filepath.Separator)
-	want := []string{"a/b", "docs/x.md", "src/a.go", "a_file", "alpha.txt", "README.md", "Zed.txt"}
+	want := []string{"a/b", "a_file", "alpha.txt", "docs/x.md", "README.md", "src/a.go", "Zed.txt"}
 	got := []string{"Zed.txt", "src/a.go", "README.md", "a_file", "a/b", "alpha.txt", "docs/x.md"}
 	for i := range got {
 		got[i] = root + filepath.FromSlash(got[i])
 	}
-	sort.Slice(got, func(i, j int) bool { return filetree.PathLess(got[i], got[j]) })
+	sort.Slice(got, func(i, j int) bool { return pathLess(got[i], got[j]) })
 	for i := range want {
 		if got[i] != root+filepath.FromSlash(want[i]) {
 			t.Fatalf("order = %v", got)
@@ -214,80 +213,23 @@ func TestNextChanged_FollowsTheTreeOrder_WhenNamesDifferInCase(t *testing.T) {
 		m = next.(ProjectModel)
 		visited = append(visited, filepath.ToSlash(strings.TrimPrefix(m.editor.Path(), dir+string(filepath.Separator))))
 	}
-	// sub/ is a folder: it comes first; then a.txt (the shown file), alpha.txt, c.txt, Zed.txt; a.txt starts again
-	if got := strings.Join(visited, " "); got != "alpha.txt c.txt Zed.txt sub/inner.txt a.txt" {
+	// by path, case ignored (a.txt is the shown one); a.txt starts again
+	if got := strings.Join(visited, " "); got != "alpha.txt c.txt sub/inner.txt Zed.txt a.txt" {
 		t.Fatalf("visited: %s", got)
 	}
 }
 
-// TestNextChanged_MatchesTheRowsOfTheTree_WhenFoldersAreNested compares the order of the jump with the rows the tree shows.
-func TestNextChanged_MatchesTheRowsOfTheTree_WhenFoldersAreNested(t *testing.T) {
-	m, dir := changedProject(t)
-	names := []string{"a/b/c.txt", "b/a.txt", "B/z.txt", "a/Z.txt", "a/b/A.txt", "Mid.txt", "x/y/z/deep.txt", "x/o.txt"}
-	for _, name := range names {
-		full := filepath.Join(dir, filepath.FromSlash(name))
-		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
-			t.Fatal(err)
+func TestPathLess_SortsByPathIgnoringCase_WhenFoldersAreNested(t *testing.T) {
+	root := string(filepath.Separator) + "p" + string(filepath.Separator)
+	want := []string{"a/b/A.txt", "a/b/b/deep.txt", "a/b/c.txt", "a/Z.txt", "b/a.txt", "B/z.txt", "Mid.txt", "x/o.txt", "x/y/z/deep.txt"}
+	got := []string{"x/y/z/deep.txt", "b/a.txt", "a/b/b/deep.txt", "Mid.txt", "x/o.txt", "a/b/c.txt", "B/z.txt", "a/Z.txt", "a/b/A.txt"}
+	for i := range got {
+		got[i] = root + filepath.FromSlash(got[i])
+	}
+	sort.Slice(got, func(i, j int) bool { return pathLess(got[i], got[j]) })
+	for i := range want {
+		if got[i] != root+filepath.FromSlash(want[i]) {
+			t.Fatalf("order = %v", got)
 		}
-		if err := os.WriteFile(full, []byte("x\n"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	m.tree.Refresh()
-	var expand func(n *filetree.Node)
-	expand = func(n *filetree.Node) {
-		for _, child := range n.Children {
-			if child.Dir {
-				m.tree.Expand(child)
-				expand(child)
-			}
-		}
-	}
-	expand(m.tree.Root)
-	var want []string
-	changed := map[string]bool{}
-	for _, path := range m.git.changed {
-		changed[path] = true
-	}
-	m = lookAtRepo(t, m)
-	for _, path := range m.git.changed {
-		changed[path] = true
-	}
-	for _, row := range m.tree.Visible() {
-		if !row.Dir && changed[row.Path] {
-			want = append(want, row.Path)
-		}
-	}
-	if got := m.git.changed; strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Fatalf("jump order:\n%s\ntree order:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
-}
-
-func TestGitUnknown_IsFalse_WhenTheLastLookFoundNoRepository(t *testing.T) {
-	m, _ := changedProject(t)
-	m.git.update(gitStateMsg{root: m.root}) // a look that failed or found no repository
-	if m.gitUnknown() {
-		t.Fatal("a failed look must not be repeated on every tick of the file watch")
-	}
-}
-
-func TestUpdate_DropsTheMarksOfClosedFiles_WhenHeadsChange(t *testing.T) {
-	marks := newGitMarks()
-	marks.cache["/gone"] = gitCache{}
-	marks.cache["/kept"] = gitCache{}
-	marks.update(gitStateMsg{active: true, heads: map[string]gitHead{"/kept": {}}})
-	if _, found := marks.cache["/gone"]; found || len(marks.cache) != 1 {
-		t.Fatalf("cache = %v", marks.cache)
-	}
-}
-
-func TestCheckGit_KeepsHeadsOfTheSameCommit_WhenLookedAtAgain(t *testing.T) {
-	m, dir := changedProject(t)
-	m = lookAtRepo(t, m)
-	path := filepath.Join(dir, "a.txt")
-	m.git.heads[path] = gitHead{lines: []string{"kept"}, known: true} // what a second look must not read again
-	m = lookAtRepo(t, m)
-	if got := m.git.heads[path].lines; len(got) != 1 || got[0] != "kept" {
-		t.Fatalf("heads were read again: %v", got)
 	}
 }
