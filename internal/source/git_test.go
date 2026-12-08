@@ -489,9 +489,40 @@ func TestChangedPaths_ListsAbsolutePathsWithoutDeleted_WhenTreeChanged(t *testin
 	if err := os.Remove(filepath.Join(repo.dir, "gone.txt")); err != nil {
 		t.Fatal(err)
 	}
-	paths, root, err := ChangedPaths(repo.dir)
+	paths, err := ChangedPaths(repo.dir)
 	want := []string{filepath.Join(repo.dir, "a.txt"), filepath.Join(repo.dir, "sub", "new.txt")}
-	if err != nil || root != repo.dir || strings.Join(paths, "|") != strings.Join(want, "|") {
-		t.Fatalf("ChangedPaths = %v, %q, %v; want %v", paths, root, err, want)
+	if err != nil || strings.Join(paths, "|") != strings.Join(want, "|") {
+		t.Fatalf("ChangedPaths = %v, %v; want %v", paths, err, want)
+	}
+}
+
+func TestChangedPaths_KeepsTheGivenFolder_WhenItIsALinkOrSubfolder(t *testing.T) {
+	repo := newRepo(t)
+	repo.write("sub/a.txt", "a\n")
+	repo.write("b.txt", " b \n")
+	repo.commit("first")
+	repo.write("sub/a.txt", "changed\n")
+	repo.write("sub/ spaced .txt", "n\n")
+	repo.write("b.txt", "outside\n")
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(repo.dir, link); err != nil {
+		t.Skip("no symbolic links here")
+	}
+	paths, err := ChangedPaths(filepath.Join(link, "sub"))
+	want := []string{filepath.Join(link, "sub", " spaced .txt"), filepath.Join(link, "sub", "a.txt")}
+	if err != nil || strings.Join(paths, "|") != strings.Join(want, "|") {
+		t.Fatalf("ChangedPaths = %q, %v; want %q", paths, err, want)
+	}
+}
+
+func TestHeadRevision_IsEmpty_WhenThereAreNoCommits(t *testing.T) {
+	repo := newRepo(t)
+	if got := HeadRevision(context.Background(), repo.dir); got != "" {
+		t.Fatalf("HeadRevision = %q", got)
+	}
+	repo.write("a.txt", "a\n")
+	repo.commit("first")
+	if got := HeadRevision(context.Background(), repo.dir); len(got) < 40 {
+		t.Fatalf("HeadRevision = %q", got)
 	}
 }
