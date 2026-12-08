@@ -115,6 +115,7 @@ type ProjectModel struct {
 	pick             *formatPick         // the list of formatters to choose from, nil when closed
 	langs            *languagePick       // the list of languages (:addlang), nil when closed
 	marks            *debugMarks         // the breakpoints of the project, shared with the editors
+	git              *gitMarks           // the uncommitted changes, shared with the editors
 	dbg              *debugRun           // the debugging run whose panel is shown under the editor, nil when none
 	evalHistory      []string            // the expressions evaluated in the debug console, oldest first (kept from run to run)
 	terms            []*terminal.Session // the shells (tabs) of the panel under the editor
@@ -134,7 +135,7 @@ func NewProjectModel(root, file string, session project.Session, hooks ProjectHo
 	if err != nil {
 		return ProjectModel{}, err
 	}
-	m := ProjectModel{theme: DarkTheme(), root: tree.Root.Path, tree: tree, hooks: hooks, focus: focusTree, marks: newDebugMarks(), stamps: &stampBook{}}
+	m := ProjectModel{theme: DarkTheme(), root: tree.Root.Path, tree: tree, hooks: hooks, focus: focusTree, marks: newDebugMarks(), git: newGitMarks(), stamps: &stampBook{}}
 	for path, lines := range session.Breakpoints { // the breakpoints of files that are not open are kept as well
 		if !filepath.IsAbs(path) {
 			path = filepath.Join(m.root, path)
@@ -236,7 +237,7 @@ func (m *ProjectModel) openFile(path string, _ bool) error {
 func (m ProjectModel) Init() tea.Cmd {
 	var watch tea.Cmd
 	if m.stamps != nil { // a window made by NewProjectModel watches its open files
-		watch = watchTick()
+		watch = tea.Batch(watchTick(), m.checkGit())
 	}
 	if m.hooks.Tools != nil && m.hooks.AutoInstall {
 		return tea.Batch(m.checkTools(false), watch)
@@ -392,6 +393,11 @@ func (m ProjectModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.editor.notice("", false)
 		}
 		return m, nil
+	case gitStateMsg:
+		if msg.root == m.root {
+			m.git.update(msg)
+		}
+		return m, nil
 	case conflictsMsg:
 		if msg.root == m.root {
 			m.conflicts = msg.files
@@ -404,7 +410,7 @@ func (m ProjectModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if reloaded := m.reloadChanged(false); len(reloaded) > 0 && msg.err == nil {
 			m.say("Reloaded "+strings.Join(reloaded, ", ")+" (changed on disk)", false)
 		}
-		return m, m.checkConflicts()
+		return m, tea.Batch(m.checkConflicts(), m.checkGit())
 	case ToggleBreakpointMsg:
 		return m.toggleBreakpoint(msg.Path, msg.Line)
 	case ExCommandMsg:
@@ -419,7 +425,7 @@ func (m ProjectModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		updated, cmd := m.handleKey(msg)
 		if next, ok := updated.(ProjectModel); ok && time.Since(next.conflictsChecked) >= conflictCheckInterval {
 			next.conflictsChecked = time.Now() // a merge started in a terminal tab shows up while the window is used
-			return next, tea.Batch(cmd, next.checkConflicts())
+			return next, tea.Batch(cmd, next.checkConflicts(), next.checkGit())
 		}
 		return updated, cmd
 	case tea.MouseMsg:
@@ -864,6 +870,8 @@ func (m ProjectModel) runProjectCommand(command string) (tea.Model, tea.Cmd) {
 		return m.diffWorktree(argument)
 	case "mergetool", "merge", "conflicts":
 		return m.startMergeTool()
+	case "nextchange", "nextchanged", "nc":
+		return m.nextChanged()
 	case "tabnext", "tabn", "bnext", "bn":
 		return m.stepTab(1)
 	case "tabprevious", "tabprev", "tabp", "bprevious", "bprev", "bp":

@@ -61,10 +61,15 @@ func (m ProjectModel) watchedFiles() (ProjectModel, tea.Cmd) {
 	if m.editor.nano == nil && m.editor.vim.Mode() != vimbuf.Normal {
 		return m, watchTick() // typing or selecting: the text is not replaced under the cursor, the next look in normal mode does it
 	}
+	look := m.gitUnknown() // a file was opened since the last look at the repository
 	if m.diskChanged() {
+		look = true // a save changes what differs from HEAD
 		if reloaded := m.reloadChanged(true); len(reloaded) > 0 {
 			m.say("Reloaded "+strings.Join(reloaded, ", ")+" (changed on disk, unsaved edits are in undo)", false)
 		}
+	}
+	if look {
+		return m, tea.Batch(watchTick(), m.checkGit())
 	}
 	return m, watchTick()
 }

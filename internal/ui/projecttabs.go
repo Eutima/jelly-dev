@@ -21,7 +21,7 @@ const (
 
 // newEditor builds the editor of a tab.
 func (m ProjectModel) newEditor(doc editor.Document) EditorModel {
-	return NewEditorModel(doc).WithForwardedCommands().WithNavigator(m.hooks.Navigator, m.root).WithMarks(m.marks).
+	return NewEditorModel(doc).WithForwardedCommands().WithNavigator(m.hooks.Navigator, m.root).WithMarks(m.marks).WithGit(m.git).
 		WithClipboard(m.hooks.ReadClipboard, m.hooks.WriteClipboard).WithTheme(m.theme).WithStyle(CurrentEditorStyle())
 }
 

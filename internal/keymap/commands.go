@@ -159,6 +159,7 @@ const (
 	VimReferences     Command = "vim.references"
 	VimNextTab        Command = "vim.nexttab"
 	VimPrevTab        Command = "vim.prevtab"
+	VimNextChange     Command = "vim.nextchange"
 )
 
 // The editor's insert mode.
@@ -329,6 +330,7 @@ var definitions = []definition{
 	{VimReferences, ScopeVim, "list the references of the symbol", []string{"g r"}},
 	{VimNextTab, ScopeVim, "next file tab (project window)", []string{"g t"}},
 	{VimPrevTab, ScopeVim, "previous file tab (project window)", []string{"g T"}},
+	{VimNextChange, ScopeVim, "next file with uncommitted changes (project window)", []string{"g n"}},
 
 	{InsertNewline, ScopeInsert, "break the line", []string{"enter"}},
 	{InsertBackspace, ScopeInsert, "delete the character before the cursor", []string{"backspace"}},

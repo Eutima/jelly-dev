@@ -453,3 +453,45 @@ func TestReadTextFileContext_ReturnsCancelledError_WhenContextCancelled(t *testi
 		t.Fatalf("uncancelled read: %d bytes, %v", len(text), err)
 	}
 }
+
+func TestHeadText_ReturnsCommittedText_WhenFileModified(t *testing.T) {
+	repo := newRepo(t)
+	repo.write("sub/a.txt", "one\ntwo\n")
+	repo.commit("first")
+	repo.write("sub/a.txt", "changed\n")
+	text, found, err := HeadText(context.Background(), filepath.Join(repo.dir, "sub", "a.txt"))
+	if err != nil || !found || text != "one\ntwo\n" {
+		t.Fatalf("HeadText = %q, %v, %v", text, found, err)
+	}
+}
+
+func TestHeadText_ReportsNotFound_WhenFileUntrackedOrNoCommits(t *testing.T) {
+	repo := newRepo(t)
+	repo.write("new.txt", "x\n")
+	if _, found, err := HeadText(context.Background(), filepath.Join(repo.dir, "new.txt")); found || err != nil {
+		t.Fatalf("no commits: found=%v err=%v", found, err)
+	}
+	repo.write("a.txt", "a\n")
+	repo.git("add", "a.txt")
+	repo.git("commit", "-q", "-m", "first")
+	if _, found, err := HeadText(context.Background(), filepath.Join(repo.dir, "new.txt")); found || err != nil {
+		t.Fatalf("untracked: found=%v err=%v", found, err)
+	}
+}
+
+func TestChangedPaths_ListsAbsolutePathsWithoutDeleted_WhenTreeChanged(t *testing.T) {
+	repo := newRepo(t)
+	repo.write("a.txt", "a\n")
+	repo.write("gone.txt", "g\n")
+	repo.commit("first")
+	repo.write("a.txt", "b\n")
+	repo.write("sub/new.txt", "n\n")
+	if err := os.Remove(filepath.Join(repo.dir, "gone.txt")); err != nil {
+		t.Fatal(err)
+	}
+	paths, root, err := ChangedPaths(repo.dir)
+	want := []string{filepath.Join(repo.dir, "a.txt"), filepath.Join(repo.dir, "sub", "new.txt")}
+	if err != nil || root != repo.dir || strings.Join(paths, "|") != strings.Join(want, "|") {
+		t.Fatalf("ChangedPaths = %v, %q, %v; want %v", paths, root, err, want)
+	}
+}

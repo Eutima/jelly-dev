@@ -38,6 +38,8 @@ type EditorModel struct {
 
 	marks *debugMarks // the breakpoints, shared by the editors of the project window; nil: no marker column
 
+	git *gitMarks // the uncommitted changes, shared by the editors of the project window; nil: no change column
+
 	syntax *syntaxCache // the colors of the text; a pointer, because View (a value receiver) fills it and the model is copied on every key
 
 	status string
@@ -551,12 +553,12 @@ func (m EditorModel) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// markWidth is the width of the marker column, 0 when there is none.
+// markWidth is the width of the marker column and the column of the uncommitted changes, 0 when there are none.
 func (m EditorModel) markWidth() int {
 	if m.marks == nil {
-		return 0
+		return m.gitWidth()
 	}
-	return breakpointColumn
+	return breakpointColumn + m.gitWidth()
 }
 
 // markerClick returns the line whose marker cell was clicked; ok is false outside the marker column and below the text.
@@ -671,6 +673,7 @@ func (m EditorModel) View() string {
 	row, col := m.vim.Cursor()
 	popup, popupFrom, popupX, popupWidth := m.popupPlacement()
 	height := m.textHeight() // once: it lays out the footer, which is not cheap
+	changes := m.git.kinds(m.doc.Path, m.vim)
 	for y := 0; y < height; y++ {
 		i := m.top + y
 		if i >= m.vim.LineCount() {
@@ -695,6 +698,9 @@ func (m EditorModel) View() string {
 			}
 			out.WriteString(mark)
 		}
+		if m.gitWidth() > 0 {
+			out.WriteString(m.gitCell(gitKindAt(changes, i)))
+		}
 		if m.showNums {
 			style := m.theme.LineNumber
 			if i == row {
@@ -717,6 +723,13 @@ func (m EditorModel) View() string {
 		lineStyles := styles
 		if m.marks.stoppedAt(m.doc.Path, i+1) {
 			lineStyles.base = m.theme.Selected // the line the program is stopped at
+		} else if m.gitWidth() > 0 {
+			switch gitKindAt(changes, i) {
+			case gitAdded:
+				lineStyles.base = m.theme.Added
+			case gitModified:
+				lineStyles.base = m.theme.Modified
+			}
 		}
 		lineStyles.matches = m.vim.Matches(i)
 		if index := y - popupFrom; popup != nil && index >= 0 && index < len(popup) {

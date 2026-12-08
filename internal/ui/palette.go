@@ -82,6 +82,7 @@ func (m ProjectModel) paletteActions() []paletteAction {
 		{"Find references", "gr", navigate(navReferences)},
 		{"Next tab", "gt", command("tabnext")},
 		{"Previous tab", "gT", command("tabprev")},
+		{"Next file with uncommitted changes", "gn", command("nextchange")},
 		{"Close tab", ":bd", command("bd")},
 		{"Close the other tabs", ":closeother", command("closeother")},
 		{"Close all tabs", ":closeall", command("closeall")},

@@ -113,6 +113,7 @@ vim.definition     = g d                    # default: go to the definition of t
 vim.references     = g r                    # default: list the references of the symbol
 vim.nexttab        = g t                    # default: next file tab (project window)
 vim.prevtab        = g T                    # default: previous file tab (project window)
+vim.nextchange     = g n                    # default: next file with uncommitted changes (project window)
 
 # insert: the editor's insert mode (keys that are not typed text: ctrl, alt, named and function keys)
 insert.newline       = enter                  # default: break the line
