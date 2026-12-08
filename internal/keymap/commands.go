@@ -46,6 +46,8 @@ type Command string
 const (
 	Palette          Command = "palette"
 	Tabs             Command = "tabs"
+	NextChange       Command = "nextchange"
+	PrevChange       Command = "prevchange"
 	Terminal         Command = "terminal"
 	Projects         Command = "projects"
 	Find             Command = "find"
@@ -160,6 +162,7 @@ const (
 	VimNextTab        Command = "vim.nexttab"
 	VimPrevTab        Command = "vim.prevtab"
 	VimNextChange     Command = "vim.nextchange"
+	VimPrevChange     Command = "vim.prevchange"
 )
 
 // The editor's insert mode.
@@ -226,6 +229,8 @@ func (d definition) sequences() []Sequence {
 var definitions = []definition{
 	{Palette, ScopeIDE, "show the command palette", []string{"ctrl+a", "f1"}},
 	{Tabs, ScopeIDE, "switch tab (files and terminals); shift+tab only in the tree and the editor's normal mode, alt+t everywhere", []string{"shift+tab", "alt+t"}},
+	{NextChange, ScopeIDE, "next file with uncommitted changes (tree and the editor's normal mode)", []string{"ctrl+down"}},
+	{PrevChange, ScopeIDE, "previous file with uncommitted changes (tree and the editor's normal mode)", []string{"ctrl+up"}},
 	{Terminal, ScopeIDE, "show or hide the terminal panel", []string{"ctrl+t"}},
 	{Projects, ScopeIDE, "switch project", []string{"ctrl+o"}},
 	{Find, ScopeIDE, "find a file by name", []string{"ctrl+f"}},
@@ -331,6 +336,7 @@ var definitions = []definition{
 	{VimNextTab, ScopeVim, "next file tab (project window)", []string{"g t"}},
 	{VimPrevTab, ScopeVim, "previous file tab (project window)", []string{"g T"}},
 	{VimNextChange, ScopeVim, "next file with uncommitted changes (project window)", []string{"g n"}},
+	{VimPrevChange, ScopeVim, "previous file with uncommitted changes (project window)", []string{"g p"}},
 
 	{InsertNewline, ScopeInsert, "break the line", []string{"enter"}},
 	{InsertBackspace, ScopeInsert, "delete the character before the cursor", []string{"backspace"}},

@@ -230,7 +230,13 @@ func (m ProjectModel) gitUnknown() bool {
 }
 
 // nextChanged opens the next file that differs from HEAD, after the shown one in path order, wrapping around.
-func (m ProjectModel) nextChanged() (tea.Model, tea.Cmd) {
+func (m ProjectModel) nextChanged() (tea.Model, tea.Cmd) { return m.stepChanged(1) }
+
+// prevChanged opens the previous file that differs from HEAD, wrapping around.
+func (m ProjectModel) prevChanged() (tea.Model, tea.Cmd) { return m.stepChanged(-1) }
+
+// stepChanged opens the file that differs from HEAD after (direction 1) or before (-1) the shown one in path order.
+func (m ProjectModel) stepChanged(direction int) (tea.Model, tea.Cmd) {
 	if !inGitRepository(m.root) {
 		m.say("E1: "+m.root+" is not a git repository, there are no uncommitted changes", true)
 		return m, nil
@@ -241,11 +247,14 @@ func (m ProjectModel) nextChanged() (tea.Model, tea.Cmd) {
 		return m, m.checkGit() // the list may be out of date: look again
 	}
 	current := m.editor.Path()
-	index := sort.SearchStrings(changed, current)
-	if index < len(changed) && changed[index] == current {
+	count := len(changed)
+	index := sort.SearchStrings(changed, current) // where the shown file is, or would be
+	if direction > 0 && index < count && changed[index] == current {
 		index++
+	} else if direction < 0 {
+		index--
 	}
-	next := changed[index%len(changed)]
+	next := changed[(index%count+count)%count]
 	if next == current {
 		m.say("No other file with uncommitted changes", false)
 		return m, nil

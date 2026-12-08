@@ -161,3 +161,20 @@ func TestKeyGN_SendsNextChangeCommand_WhenInProjectWindow(t *testing.T) {
 		t.Fatalf("msg = %#v", msg)
 	}
 }
+
+func TestPrevChanged_OpensPreviousChangedFileAndWraps_WhenCtrlUpPressed(t *testing.T) {
+	m, dir := changedProject(t)
+	m = lookAtRepo(t, m)
+	prev, _ := m.prevChanged()
+	m = prev.(ProjectModel)
+	if got := m.editor.Path(); got != filepath.Join(dir, "c.txt") {
+		t.Fatalf("wrapped back from a.txt: %s", got)
+	}
+	_, send := m.editor.Update(tea.KeyMsg{Type: tea.KeyCtrlUp})
+	if send == nil {
+		t.Fatal("ctrl+up sends nothing in normal mode")
+	}
+	if msg, ok := send().(ExCommandMsg); !ok || msg.Command != "prevchange" {
+		t.Fatalf("msg = %#v", msg)
+	}
+}

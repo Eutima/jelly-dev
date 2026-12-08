@@ -6,6 +6,8 @@
 # ide: the project window (keys need ctrl, alt, shift or a function key: bare letters belong to the editor and the shell)
 palette       = ctrl+a, f1             # default: show the command palette
 tabs          = shift+tab, alt+t       # default: switch tab (files and terminals); shift+tab only in the tree and the editor's normal mode, alt+t everywhere
+nextchange    = ctrl+down              # default: next file with uncommitted changes (tree and the editor's normal mode)
+prevchange    = ctrl+up                # default: previous file with uncommitted changes (tree and the editor's normal mode)
 terminal      = ctrl+t                 # default: show or hide the terminal panel
 projects      = ctrl+o                 # default: switch project
 find          = ctrl+f                 # default: find a file by name
@@ -114,6 +116,7 @@ vim.references     = g r                    # default: list the references of th
 vim.nexttab        = g t                    # default: next file tab (project window)
 vim.prevtab        = g T                    # default: previous file tab (project window)
 vim.nextchange     = g n                    # default: next file with uncommitted changes (project window)
+vim.prevchange     = g p                    # default: previous file with uncommitted changes (project window)
 
 # insert: the editor's insert mode (keys that are not typed text: ctrl, alt, named and function keys)
 insert.newline       = enter                  # default: break the line

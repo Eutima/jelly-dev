@@ -648,6 +648,10 @@ func (m ProjectModel) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m.openPicker()
 		case command == keymap.Tabs:
 			return m.openTabSwitcher()
+		case command == keymap.NextChange:
+			return m.nextChanged()
+		case command == keymap.PrevChange:
+			return m.prevChanged()
 		case key == "T":
 			return m.openTerminal()
 		case key == "D":
@@ -872,6 +876,8 @@ func (m ProjectModel) runProjectCommand(command string) (tea.Model, tea.Cmd) {
 		return m.startMergeTool()
 	case "nextchange", "nextchanged", "nc":
 		return m.nextChanged()
+	case "prevchange", "prevchanged", "pc":
+		return m.prevChanged()
 	case "tabnext", "tabn", "bnext", "bn":
 		return m.stepTab(1)
 	case "tabprevious", "tabprev", "tabp", "bprevious", "bprev", "bp":

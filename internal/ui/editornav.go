@@ -137,9 +137,10 @@ func (m EditorModel) navigationKey(key string) (EditorModel, tea.Cmd, bool) {
 		m.vim.Handle("esc") // the g is used up
 		command := map[string]string{"t": "tabnext", "T": "tabprev"}[key]
 		return m, func() tea.Msg { return ExCommandMsg{Command: command} }, true
-	case pending == "g" && m.forwardEx && key == "n": // gn: the next file with uncommitted changes
+	case pending == "g" && m.forwardEx && (key == "n" || key == "p"): // gn, gp: the next and previous file with uncommitted changes
 		m.vim.Handle("esc") // the g is used up
-		return m, func() tea.Msg { return ExCommandMsg{Command: "nextchange"} }, true
+		command := map[string]string{"n": "nextchange", "p": "prevchange"}[key]
+		return m, func() tea.Msg { return ExCommandMsg{Command: command} }, true
 	case pending == "" && m.forwardEx && forwardedCommand(key) != "": // the project window opens its search, project list or tab list
 		command := forwardedCommand(key)
 		return m, func() tea.Msg { return ExCommandMsg{Command: command} }, true
@@ -561,6 +562,10 @@ func forwardedCommand(key string) string {
 		return "project"
 	case keymap.Tabs:
 		return "tabs"
+	case keymap.NextChange:
+		return "nextchange"
+	case keymap.PrevChange:
+		return "prevchange"
 	}
 	return ""
 }
