@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sort"
 	"strconv"
+	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -211,7 +212,7 @@ func (m ProjectModel) checkGit() tea.Cmd {
 				heads[path] = gitHead{known: isChanged[path]} // a new file: every line is added
 			}
 		}
-		sort.Strings(changed)
+		sort.Slice(changed, func(i, j int) bool { return treeLess(changed[i], changed[j]) })
 		return gitStateMsg{root: root, active: true, changed: changed, heads: heads}
 	}
 }
@@ -248,7 +249,7 @@ func (m ProjectModel) stepChanged(direction int) (tea.Model, tea.Cmd) {
 	}
 	current := m.editor.Path()
 	count := len(changed)
-	index := sort.SearchStrings(changed, current) // where the shown file is, or would be
+	index := sort.Search(count, func(i int) bool { return !treeLess(changed[i], current) }) // where the shown file is, or would be
 	if direction > 0 && index < count && changed[index] == current {
 		index++
 	} else if direction < 0 {
@@ -273,4 +274,25 @@ func (g *gitMarks) changedFiles() []string {
 		return nil
 	}
 	return g.changed
+}
+
+// treeLess tells whether the absolute path a is listed before b in the file tree: in every folder the folders come first, then
+// the files, each by name without regard to case.
+func treeLess(a, b string) bool {
+	partsA, partsB := strings.Split(a, string(filepath.Separator)), strings.Split(b, string(filepath.Separator))
+	for i := 0; i < len(partsA) && i < len(partsB); i++ {
+		if partsA[i] == partsB[i] {
+			continue
+		}
+		dirA, dirB := i < len(partsA)-1, i < len(partsB)-1 // an element that is not the last one is a folder
+		if dirA != dirB {
+			return dirA
+		}
+		lowerA, lowerB := strings.ToLower(partsA[i]), strings.ToLower(partsB[i])
+		if lowerA != lowerB {
+			return lowerA < lowerB
+		}
+		return partsA[i] < partsB[i]
+	}
+	return len(partsA) < len(partsB)
 }

@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 
@@ -176,5 +177,44 @@ func TestPrevChanged_OpensPreviousChangedFileAndWraps_WhenCtrlUpPressed(t *testi
 	}
 	if msg, ok := send().(ExCommandMsg); !ok || msg.Command != "prevchange" {
 		t.Fatalf("msg = %#v", msg)
+	}
+}
+
+func TestTreeLess_FollowsTheTreeOrder_WhenCaseAndFoldersDiffer(t *testing.T) {
+	root := string(filepath.Separator) + "p" + string(filepath.Separator)
+	want := []string{"a/b", "docs/x.md", "src/a.go", "a_file", "alpha.txt", "README.md", "Zed.txt"}
+	got := []string{"Zed.txt", "src/a.go", "README.md", "a_file", "a/b", "alpha.txt", "docs/x.md"}
+	for i := range got {
+		got[i] = root + filepath.FromSlash(got[i])
+	}
+	sort.Slice(got, func(i, j int) bool { return treeLess(got[i], got[j]) })
+	for i := range want {
+		if got[i] != root+filepath.FromSlash(want[i]) {
+			t.Fatalf("order = %v", got)
+		}
+	}
+}
+
+func TestNextChanged_FollowsTheTreeOrder_WhenNamesDifferInCase(t *testing.T) {
+	m, dir := changedProject(t)
+	for _, name := range []string{"Zed.txt", "alpha.txt", "sub/inner.txt"} {
+		full := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte("x\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m = lookAtRepo(t, m)
+	var visited []string
+	for i := 0; i < 5; i++ {
+		next, _ := m.nextChanged()
+		m = next.(ProjectModel)
+		visited = append(visited, filepath.ToSlash(strings.TrimPrefix(m.editor.Path(), dir+string(filepath.Separator))))
+	}
+	// sub/ is a folder: it comes first; then a.txt (the shown file), alpha.txt, c.txt, Zed.txt; a.txt starts again
+	if got := strings.Join(visited, " "); got != "alpha.txt c.txt Zed.txt sub/inner.txt a.txt" {
+		t.Fatalf("visited: %s", got)
 	}
 }
