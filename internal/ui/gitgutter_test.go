@@ -10,6 +10,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/eutima/jelly-dev/internal/filetree"
 	"github.com/eutima/jelly-dev/internal/project"
 )
 
@@ -216,5 +217,48 @@ func TestNextChanged_FollowsTheTreeOrder_WhenNamesDifferInCase(t *testing.T) {
 	// sub/ is a folder: it comes first; then a.txt (the shown file), alpha.txt, c.txt, Zed.txt; a.txt starts again
 	if got := strings.Join(visited, " "); got != "alpha.txt c.txt Zed.txt sub/inner.txt a.txt" {
 		t.Fatalf("visited: %s", got)
+	}
+}
+
+// TestNextChanged_MatchesTheRowsOfTheTree_WhenFoldersAreNested compares the order of the jump with the rows the tree shows.
+func TestNextChanged_MatchesTheRowsOfTheTree_WhenFoldersAreNested(t *testing.T) {
+	m, dir := changedProject(t)
+	names := []string{"a/b/c.txt", "b/a.txt", "B/z.txt", "a/Z.txt", "a/b/A.txt", "Mid.txt", "x/y/z/deep.txt", "x/o.txt"}
+	for _, name := range names {
+		full := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte("x\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m.tree.Refresh()
+	var expand func(n *filetree.Node)
+	expand = func(n *filetree.Node) {
+		for _, child := range n.Children {
+			if child.Dir {
+				m.tree.Expand(child)
+				expand(child)
+			}
+		}
+	}
+	expand(m.tree.Root)
+	var want []string
+	changed := map[string]bool{}
+	for _, path := range m.git.changedFiles() {
+		changed[path] = true
+	}
+	m = lookAtRepo(t, m)
+	for _, path := range m.git.changedFiles() {
+		changed[path] = true
+	}
+	for _, row := range m.tree.Visible() {
+		if !row.Dir && changed[row.Path] {
+			want = append(want, row.Path)
+		}
+	}
+	if got := m.git.changedFiles(); strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("jump order:\n%s\ntree order:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }

@@ -276,8 +276,8 @@ func (g *gitMarks) changedFiles() []string {
 	return g.changed
 }
 
-// treeLess tells whether the absolute path a is listed before b in the file tree: in every folder the folders come first, then
-// the files, each by name without regard to case.
+// treeLess tells whether the absolute path a is listed before b in the file tree: in every folder the folders come first (with all
+// they hold), then the files, each by name without regard to case.
 func treeLess(a, b string) bool {
 	partsA, partsB := strings.Split(a, string(filepath.Separator)), strings.Split(b, string(filepath.Separator))
 	for i := 0; i < len(partsA) && i < len(partsB); i++ {
