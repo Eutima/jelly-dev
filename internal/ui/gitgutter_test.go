@@ -10,6 +10,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/eutima/jelly-dev/internal/filetree"
 	"github.com/eutima/jelly-dev/internal/project"
 )
 
@@ -180,14 +181,14 @@ func TestPrevChanged_OpensPreviousChangedFileAndWraps_WhenCtrlUpPressed(t *testi
 	}
 }
 
-func TestPathLess_IgnoresCaseAndFolderKind_WhenNamesDiffer(t *testing.T) {
+func TestPathLess_FollowsTheTreeOrder_WhenCaseAndFoldersDiffer(t *testing.T) {
 	root := string(filepath.Separator) + "p" + string(filepath.Separator)
-	want := []string{"a/b", "a_file", "alpha.txt", "docs/x.md", "README.md", "src/a.go", "Zed.txt"}
+	want := []string{"a/b", "docs/x.md", "src/a.go", "a_file", "alpha.txt", "README.md", "Zed.txt"}
 	got := []string{"Zed.txt", "src/a.go", "README.md", "a_file", "a/b", "alpha.txt", "docs/x.md"}
 	for i := range got {
 		got[i] = root + filepath.FromSlash(got[i])
 	}
-	sort.Slice(got, func(i, j int) bool { return pathLess(got[i], got[j]) })
+	sort.Slice(got, func(i, j int) bool { return filetree.PathLess(got[i], got[j]) })
 	for i := range want {
 		if got[i] != root+filepath.FromSlash(want[i]) {
 			t.Fatalf("order = %v", got)
@@ -213,20 +214,35 @@ func TestNextChanged_FollowsTheTreeOrder_WhenNamesDifferInCase(t *testing.T) {
 		m = next.(ProjectModel)
 		visited = append(visited, filepath.ToSlash(strings.TrimPrefix(m.editor.Path(), dir+string(filepath.Separator))))
 	}
-	// by path, case ignored (a.txt is the shown one); a.txt starts again
-	if got := strings.Join(visited, " "); got != "alpha.txt c.txt sub/inner.txt Zed.txt a.txt" {
+	// sub/ is a folder: it comes first; then the files (a.txt is the shown one); a.txt starts again
+	if got := strings.Join(visited, " "); got != "alpha.txt c.txt Zed.txt sub/inner.txt a.txt" {
 		t.Fatalf("visited: %s", got)
 	}
 }
 
-func TestPathLess_SortsByPathIgnoringCase_WhenFoldersAreNested(t *testing.T) {
+func TestPathLess_ListsFoldersBeforeFiles_WhenPathsAreNested(t *testing.T) {
 	root := string(filepath.Separator) + "p" + string(filepath.Separator)
-	want := []string{"a/b/A.txt", "a/b/b/deep.txt", "a/b/c.txt", "a/Z.txt", "b/a.txt", "B/z.txt", "Mid.txt", "x/o.txt", "x/y/z/deep.txt"}
+	want := []string{"a/b/b/deep.txt", "a/b/A.txt", "a/b/c.txt", "a/Z.txt", "B/z.txt", "b/a.txt", "x/y/z/deep.txt", "x/o.txt", "Mid.txt"}
 	got := []string{"x/y/z/deep.txt", "b/a.txt", "a/b/b/deep.txt", "Mid.txt", "x/o.txt", "a/b/c.txt", "B/z.txt", "a/Z.txt", "a/b/A.txt"}
 	for i := range got {
 		got[i] = root + filepath.FromSlash(got[i])
 	}
-	sort.Slice(got, func(i, j int) bool { return pathLess(got[i], got[j]) })
+	sort.Slice(got, func(i, j int) bool { return filetree.PathLess(got[i], got[j]) })
+	for i := range want {
+		if got[i] != root+filepath.FromSlash(want[i]) {
+			t.Fatalf("order = %v", got)
+		}
+	}
+}
+
+func TestPathLess_PutsFoldersBeforeFiles_WhenFilesComeFirstByName(t *testing.T) {
+	root := string(filepath.Separator) + "p" + string(filepath.Separator)
+	want := []string{"playbooks/state-atoll-vpn.yml", "roles/atoll-vpn-hub/defaults/main.yml", "README-atoll-vpn.md", "secrets-vpn.example.yml"}
+	got := []string{"secrets-vpn.example.yml", "README-atoll-vpn.md", "roles/atoll-vpn-hub/defaults/main.yml", "playbooks/state-atoll-vpn.yml"}
+	for i := range got {
+		got[i] = root + filepath.FromSlash(got[i])
+	}
+	sort.Slice(got, func(i, j int) bool { return filetree.PathLess(got[i], got[j]) })
 	for i := range want {
 		if got[i] != root+filepath.FromSlash(want[i]) {
 			t.Fatalf("order = %v", got)

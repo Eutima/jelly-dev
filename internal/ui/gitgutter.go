@@ -37,7 +37,7 @@ type gitHead struct {
 type gitMarks struct {
 	active  bool               // the project is in a git repository: the editors show the gutter column
 	heads   map[string]gitHead // by absolute path of the open files
-	changed []string           // absolute paths of the files that differ from HEAD, sorted by path, case ignored (pathLess)
+	changed []string           // absolute paths of the files that differ from HEAD, in the order of the file tree
 	rev     string             // the commit the heads were read from
 	version int                // counts the updates, so cached marks of an older state are dropped
 	cache   map[string]gitCache
