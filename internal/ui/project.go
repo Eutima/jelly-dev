@@ -709,7 +709,9 @@ func (m ProjectModel) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			}
 		}
 	case "n":
-		return m.startCreate(node), nil
+		return m.startCreate(node, false), nil
+	case "N":
+		return m.startCreate(node, true), nil
 	case "d":
 		return m.askToDelete(node), nil
 	case "r":
@@ -867,6 +869,10 @@ func (m ProjectModel) runProjectCommand(command string) (tea.Model, tea.Cmd) {
 		return m.noteCommand(argument)
 	case "rename", "mv":
 		return m.renameCommand(argument)
+	case "newfile", "touch":
+		return m.createCommand(argument, false)
+	case "newdir", "newfolder", "mkdir":
+		return m.createCommand(argument, true)
 	case "scratch", "scratches":
 		return m.scratchCommand(argument)
 	case "palette", "commands", "actions":

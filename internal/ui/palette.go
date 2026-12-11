@@ -64,6 +64,8 @@ func (m ProjectModel) paletteActions() []paletteAction {
 		{"Copy the file path (relative to the project)", ":copypath", command("copypath")},
 		{"Copy the absolute file path", ":copypath abs", command("copypath abs")},
 		{"Refactor: rename the symbol under the cursor", ":refactor [name]", command("refactor")},
+		{"New file (next to the selection in the tree)", ":newfile [name], n in the tree", command("newfile")},
+		{"New directory (next to the selection in the tree)", ":newdir [name], N in the tree", command("newdir")},
 		{"Rename this file", ":rename [name]", command("rename")},
 		{"Refactor: rename this file", ":refactor file [name]", command("refactor file")},
 		{"Refactor: undo the last refactoring", ":refactor undo", command("refactor undo")},

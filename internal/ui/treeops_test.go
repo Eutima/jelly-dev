@@ -301,3 +301,59 @@ func TestTree_NPromptHintFitsTheDialogAndOffersTabOnlyWhenUseful(t *testing.T) {
 		t.Fatalf("tab has nowhere to go when the root is the target: %q", atRoot.nameHint())
 	}
 }
+
+func TestTree_CapitalNCreatesAFolderWithoutASlash(t *testing.T) {
+	model, fx := newProjectFixture(t, 100, sampleFiles)
+	model, _ = projectKeys(model, "G", "N", "docs", "enter") // README.md is selected: next to it, in the root
+	if info, err := os.Stat(filepath.Join(fx.root, "docs")); err != nil || !info.IsDir() {
+		t.Fatalf("the folder must exist: %v", err)
+	}
+	if model.name != nil {
+		t.Fatal("the prompt closes")
+	}
+}
+
+func TestCommands_NewdirAndNewfileCreateAtOnce_WhenGivenAName(t *testing.T) {
+	model, fx := newProjectFixture(t, 100, sampleFiles)
+	next, _ := model.runProjectCommand("newdir made")
+	model = next.(ProjectModel)
+	next, _ = model.runProjectCommand("newfile a.txt") // the new folder is selected now: the file goes inside it
+	model = next.(ProjectModel)
+	if info, err := os.Stat(filepath.Join(fx.root, "src", "made")); err != nil || !info.IsDir() { // src/ is selected
+		t.Fatalf("the folder must exist: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(fx.root, "src", "made", "a.txt")); err != nil {
+		t.Fatalf("the file must exist: %v", err)
+	}
+}
+
+func TestPalette_OffersNewFileAndNewDirectory(t *testing.T) {
+	model, _ := newProjectFixture(t, 100, sampleFiles)
+	var found []string
+	for _, action := range model.paletteActions() {
+		if strings.HasPrefix(action.label, "New file") || strings.HasPrefix(action.label, "New directory") {
+			found = append(found, action.label)
+		}
+	}
+	if len(found) != 2 {
+		t.Fatalf("actions = %v", found)
+	}
+	next, _ := model.runProjectCommand("newdir")
+	if prompt := next.(ProjectModel).name; prompt == nil || !prompt.folder {
+		t.Fatalf("prompt = %v", prompt)
+	}
+}
+
+func TestCommands_NewdirRefusesNamesOutsideTheProject(t *testing.T) {
+	model, fx := newProjectFixture(t, 100, sampleFiles)
+	outside := filepath.Join(filepath.Dir(fx.root), "escaped")
+	for _, name := range []string{"../escaped", "../../escaped", "/tmp/jd-escaped"} {
+		next, _ := model.runProjectCommand("newdir " + name)
+		if got := next.(ProjectModel); got.name == nil || !got.warn {
+			t.Errorf("%q must be refused with the prompt still open: prompt %v", name, got.name)
+		}
+	}
+	if _, err := os.Stat(outside); err == nil {
+		t.Fatal("a folder outside the project was created")
+	}
+}

@@ -223,8 +223,8 @@ while you type and can be chosen with the arrows; `enter` opens the folder (on t
 back to the prompt).
 
 Tree keys: `j`/`k` move, `enter`/`o` open a file or toggle a folder, `h`/`l` collapse/expand, `R` refresh, `w` new window,
-`n` new file, `d` delete, `e` edit (open) the file; the footer under the tree shows only these three. `n` asks for the name and
-creates it in the selected folder, or next to the selected file; `tab` in the prompt switches between that folder and the
+`n` new file, `N` new directory (also `:newfile [name]` / `:touch` and `:newdir [name]` / `:newfolder` / `:mkdir`: with a name they create it at once, without one the prompt opens; both are in the actions menu), `d` delete, `e` edit (open) the file; the footer under the tree shows only these three. `n` and `N` ask for the name and
+create it in the selected folder, or next to the selected file; `tab` in the prompt switches between that folder and the
 project folder (the way to the root when the tree has only folders), a name ending in `/` makes a folder, and the new entry
 cannot leave the project. `d` asks first, and the question starts on *No*. `ctrl+e` or `tab` switch to the editor, `q` quit (`ctrl+e` switches back to the tree). Entries of `.git` and the root
 `.gitignore` (names and globs) are hidden. The mouse works in the tree, the editor and the footers.

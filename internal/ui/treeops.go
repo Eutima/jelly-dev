@@ -19,6 +19,7 @@ type namePrompt struct {
 	home   string // the folder of the selection, which tab goes back to
 	rename string // the file this prompt renames, "" for a new file
 	symbol string // the symbol this prompt renames through the language server, "" when it is no symbol rename
+	folder bool   // the name is a new folder, also without a slash at its end
 }
 
 // errOutsideProject is returned for a name that would leave the project folder.
@@ -88,14 +89,34 @@ func createEntry(path string, folder bool) error {
 	return file.Close()
 }
 
-// startCreate opens the prompt for a new file next to the selection (inside it, for a folder).
-func (m ProjectModel) startCreate(node *filetree.Node) ProjectModel {
+// selectedNode returns the row of the tree that is selected, nil when there is none.
+func (m ProjectModel) selectedNode() *filetree.Node {
+	if rows := m.tree.Visible(); m.sel >= 0 && m.sel < len(rows) {
+		return rows[m.sel]
+	}
+	return nil
+}
+
+// startCreate opens the prompt for a new file or folder next to the selection (inside it, for a folder).
+func (m ProjectModel) startCreate(node *filetree.Node, folder bool) ProjectModel {
 	dir := m.root
 	if node != nil {
 		dir = m.dirOf(node)
 	}
-	m.name = &namePrompt{dir: dir, home: dir}
+	m.name = &namePrompt{dir: dir, home: dir, folder: folder}
 	return m
+}
+
+// createCommand is :newfile and :newdir: with a name the entry is made at once, without one the prompt opens. It goes next to the
+// selection of the tree (inside it, for a folder), the project folder when nothing is selected.
+func (m ProjectModel) createCommand(argument string, folder bool) (tea.Model, tea.Cmd) {
+	m = m.startCreate(m.selectedNode(), folder)
+	if argument = strings.TrimSpace(argument); argument == "" {
+		m.focus = focusTree // the prompt is about the tree, whatever had the focus
+		return m, nil
+	}
+	m.name.input = []rune(argument)
+	return m.finishCreate(*m.name)
 }
 
 // nameKey handles a key while the name prompt is open.
@@ -136,6 +157,7 @@ func (m ProjectModel) nameKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // finishCreate makes what the prompt describes and opens a new file in the editor.
 func (m ProjectModel) finishCreate(prompt namePrompt) (tea.Model, tea.Cmd) {
 	path, folder, err := m.resolveNewPath(prompt.dir, string(prompt.input))
+	folder = folder || prompt.folder
 	if err == nil {
 		err = createEntry(path, folder)
 	}
@@ -236,9 +258,13 @@ func (m ProjectModel) deletePath(path string) (tea.Model, tea.Cmd) {
 
 // nameView draws the name prompt over the middle of the screen.
 func (m ProjectModel) nameView(screen string) string {
-	title := "New file in " + m.relative(m.name.dir)
+	what := "New file"
+	if m.name.folder {
+		what = "New folder"
+	}
+	title := what + " in " + m.relative(m.name.dir)
 	if m.name.dir == m.root {
-		title = "New file in the project folder"
+		title = what + " in the project folder"
 	}
 	if m.name.rename != "" {
 		title = "Rename " + filepath.Base(m.name.rename)
