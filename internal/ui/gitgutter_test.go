@@ -249,3 +249,54 @@ func TestPathLess_PutsFoldersBeforeFiles_WhenFilesComeFirstByName(t *testing.T) 
 		}
 	}
 }
+
+func gitIn(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_SYSTEM=/dev/null",
+		"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+}
+
+func TestNextChanged_StepsThroughChangesOfFileBeforeNextFile_WhenFileHasSeveralChanges(t *testing.T) {
+	m, dir := changedProject(t)
+	long := filepath.Join(dir, "b.txt")
+	body := "1\n2\n3\n4\n5\n6\n"
+	if err := os.WriteFile(long, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gitIn(t, dir, "commit", "-q", "-m", "second", "--", "b.txt")
+	if err := os.WriteFile(long, []byte("1\nX\n3\n4\nY\n6\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.openFile(long, false); err != nil {
+		t.Fatal(err)
+	}
+	m = lookAtRepo(t, m)
+	m.moveToChange(0)
+	var rows []int
+	for i := 0; i < 2; i++ {
+		next, _ := m.nextChanged()
+		m = next.(ProjectModel)
+		row, _ := m.editor.Cursor()
+		rows = append(rows, row)
+		if m.editor.Path() != long {
+			t.Fatalf("left b.txt too early: %s", m.editor.Path())
+		}
+	}
+	if rows[0] != 1 || rows[1] != 4 {
+		t.Fatalf("rows = %v, want [1 4]", rows)
+	}
+	next, _ := m.nextChanged()
+	m = next.(ProjectModel)
+	if got := m.editor.Path(); got != filepath.Join(dir, "c.txt") {
+		t.Fatalf("after the last change: %s", got)
+	}
+	prev, _ := m.prevChanged()
+	m = prev.(ProjectModel)
+	if row, _ := m.editor.Cursor(); m.editor.Path() != long || row != 4 {
+		t.Fatalf("back: %s row %d, want the last change of b.txt", m.editor.Path(), row)
+	}
+}

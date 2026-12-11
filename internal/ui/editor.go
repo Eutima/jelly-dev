@@ -729,6 +729,8 @@ func (m EditorModel) View() string {
 				lineStyles.base = m.theme.Added
 			case gitModified:
 				lineStyles.base = m.theme.Modified
+			case gitDeleted: // lines were removed above this one: it is tinted like a removed line in the diff
+				lineStyles.base = m.theme.Deleted
 			}
 		}
 		lineStyles.matches = m.vim.Matches(i)

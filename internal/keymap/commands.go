@@ -229,8 +229,8 @@ func (d definition) sequences() []Sequence {
 var definitions = []definition{
 	{Palette, ScopeIDE, "show the command palette", []string{"ctrl+a", "f1"}},
 	{Tabs, ScopeIDE, "switch tab (files and terminals); shift+tab only in the tree and the editor's normal mode, alt+t everywhere", []string{"shift+tab", "alt+t"}},
-	{NextChange, ScopeIDE, "next file with uncommitted changes (tree and the editor's normal mode)", []string{"ctrl+down"}},
-	{PrevChange, ScopeIDE, "previous file with uncommitted changes (tree and the editor's normal mode)", []string{"ctrl+up"}},
+	{NextChange, ScopeIDE, "next changed line, then the next file with uncommitted changes (tree and the editor's normal mode)", []string{"ctrl+down"}},
+	{PrevChange, ScopeIDE, "previous changed line, then the previous file with uncommitted changes (tree and the editor's normal mode)", []string{"ctrl+up"}},
 	{Terminal, ScopeIDE, "show or hide the terminal panel", []string{"ctrl+t"}},
 	{Projects, ScopeIDE, "switch project", []string{"ctrl+o"}},
 	{Find, ScopeIDE, "find a file by name", []string{"ctrl+f"}},

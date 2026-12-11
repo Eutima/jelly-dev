@@ -6,8 +6,8 @@
 # ide: the project window (keys need ctrl, alt, shift or a function key: bare letters belong to the editor and the shell)
 palette       = ctrl+a, f1             # default: show the command palette
 tabs          = shift+tab, alt+t       # default: switch tab (files and terminals); shift+tab only in the tree and the editor's normal mode, alt+t everywhere
-nextchange    = ctrl+down              # default: next file with uncommitted changes (tree and the editor's normal mode)
-prevchange    = ctrl+up                # default: previous file with uncommitted changes (tree and the editor's normal mode)
+nextchange    = ctrl+down              # default: next changed line, then the next file with uncommitted changes (tree and the editor's normal mode)
+prevchange    = ctrl+up                # default: previous changed line, then the previous file with uncommitted changes (tree and the editor's normal mode)
 terminal      = ctrl+t                 # default: show or hide the terminal panel
 projects      = ctrl+o                 # default: switch project
 find          = ctrl+f                 # default: find a file by name
